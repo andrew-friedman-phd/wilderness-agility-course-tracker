@@ -119,6 +119,12 @@ public class WildernessAgilityPlugin extends Plugin
 	// this stops a gain that large from being mistaken for confirming a tiny obstacle.
 	private static final int MAX_PLAUSIBLE_OBSTACLE_XP = 100;
 
+	// How recent a click on a given obstacle has to be for an XP gain to trust it as that obstacle's
+	// own confirmation (see onStatChanged) - generous enough to cover the slower multi-step obstacles
+	// (stepping stones, log balance), but still short enough that an old click can't wrongly confirm an
+	// unrelated later XP gain.
+	private static final int CLICK_CONFIRMATION_WINDOW_TICKS = 15;
+
 	// Restricts "does this message mention agility/dispenser" matching to actual game-generated text
 	// (confirmed live: the dispenser's own responses are GAMEMESSAGE or SPAM) - without this, an
 	// unrelated player chat message that happens to contain the word "agility" (confirmed live: a
@@ -292,6 +298,14 @@ public class WildernessAgilityPlugin extends Plugin
 
 	private ObstacleStage currentStage;
 
+	// The tick a given obstacle was last clicked, keyed by stage rather than a single "last click"
+	// value - so an early click on the obstacle that's actually up next (a legitimate, fast player)
+	// doesn't overwrite/lose the record of the current obstacle's own click while its XP confirmation is
+	// still in flight. Used in onStatChanged to verify an XP gain actually came from the obstacle the
+	// guide currently expects, not just any small Agility XP gain while in the area (e.g. repeatedly
+	// re-doing the same obstacle without ever touching the one actually highlighted).
+	private final Map<ObstacleStage, Integer> lastClickTickByStage = new EnumMap<>(ObstacleStage.class);
+
 	// Set whenever currentStage changes, cleared once that obstacle's success is confirmed (an XP
 	// gain, or a chat message for Rocks/Dispenser) or the confirmation window times out. Only used
 	// for the timeout bookkeeping now - confirmation itself no longer requires a preceding click,
@@ -400,6 +414,7 @@ public class WildernessAgilityPlugin extends Plugin
 		stageObjectsByPosition.clear();
 		preferredPositionByStage.clear();
 		dispenserPosition = null;
+		lastClickTickByStage.clear();
 		currentStage = null;
 		pendingSinceTick = null;
 		restoreAgilityClickboxes();
@@ -488,6 +503,7 @@ public class WildernessAgilityPlugin extends Plugin
 		else if (!wasInCourseLastTick && inCourseNow)
 		{
 			// Freshly entered the course - the obstacle guide always starts at the dispenser.
+			lastClickTickByStage.clear();
 			advanceObstacleStage(ObstacleStage.DISPENSER, "entered course");
 			suppressAgilityClickboxes();
 
@@ -661,19 +677,31 @@ public class WildernessAgilityPlugin extends Plugin
 
 		log.info("Wilderness Agility: Agility XP delta={}", delta);
 
-		// A real XP gain confirms the obstacle actually succeeded - no preceding click is required,
-		// since currentStage already pins down exactly which obstacle this must be and requiring a
-		// click first meant a real click landing before the guide had caught up to that stage (e.g.
-		// swinging on the ropeswing while the guide was still confirming the pipe) got silently
+		// A real XP gain confirms the obstacle actually succeeded, but only if it's actually the
+		// currently-expected obstacle that was just clicked - otherwise ANY small Agility XP gain while
+		// in the area (e.g. repeatedly re-doing the same already-completed obstacle instead of the one
+		// actually highlighted) would wrongly march the guide all the way to Rocks. The click doesn't
+		// have to be checked/armed at click time (see onMenuOptionClicked) - that was the old design,
+		// and it had its own race: a real click landing before the guide had caught up to that stage
+		// (e.g. swinging on the ropeswing while the guide was still confirming the pipe) got silently
 		// dropped, leaving the guide stuck. The size cap guards against unrelated Agility XP sources
 		// while in the area, e.g. redeeming Wilderness agility tickets (confirmed live: 34,500 XP in
 		// one event) - far too large to be a real single obstacle. Rocks/Dispenser are excluded: Rocks
 		// is confirmed via the lap-completion chat message instead (onChatMessage below), and the
 		// dispenser doesn't grant XP directly.
+		Integer clickTick = currentStage == null ? null : lastClickTickByStage.get(currentStage);
+		boolean recentlyClickedCurrentStage = clickTick != null
+			&& client.getTickCount() - clickTick <= CLICK_CONFIRMATION_WINDOW_TICKS;
+
 		if (currentStage != null && currentStage != ObstacleStage.ROCKS && currentStage != ObstacleStage.DISPENSER
-			&& delta <= MAX_PLAUSIBLE_OBSTACLE_XP)
+			&& delta <= MAX_PLAUSIBLE_OBSTACLE_XP && recentlyClickedCurrentStage)
 		{
 			advanceObstacleStage(currentStage.next(), currentStage + " confirmed via XP gain");
+		}
+		else if (currentStage != null && currentStage != ObstacleStage.ROCKS && currentStage != ObstacleStage.DISPENSER
+			&& delta <= MAX_PLAUSIBLE_OBSTACLE_XP)
+		{
+			log.info("Wilderness Agility: XP gain didn't match a recent click on {} - not advancing", currentStage);
 		}
 
 		totalXpGained += delta;
@@ -787,17 +815,18 @@ public class WildernessAgilityPlugin extends Plugin
 	}
 
 	// Purely diagnostic - clicking an obstacle no longer drives the guide directly (see
-	// advanceObstacleStage(), onStatChanged and onChatMessage), since requiring a click before
-	// arming confirmation meant a real click landing before the guide caught up to that stage (e.g.
-	// swinging on the ropeswing while the guide was still confirming the pipe) got silently dropped,
-	// leaving the guide stuck. This is still useful for confirming live which object/option a click
-	// actually resolves to.
+	// advanceObstacleStage() directly (that would reintroduce the exact race this used to have: a real
+	// click landing before the guide had caught up to that stage, e.g. clicking Ropeswing while the
+	// guide was still confirming the pipe, would get silently dropped and leave the guide stuck) - it
+	// instead just records which obstacle was clicked and when, so onStatChanged can later verify an XP
+	// gain actually came from the obstacle currently expected rather than any small Agility XP gain.
 	@Subscribe
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
 		ObstacleStage clickedStage = OBSTACLE_ID_TO_STAGE.get(event.getId());
 		if (clickedStage != null)
 		{
+			lastClickTickByStage.put(clickedStage, client.getTickCount());
 			log.info("Wilderness Agility: obstacle click - stage={}, option=\"{}\", objectId={}, currentStage={}",
 				clickedStage, event.getMenuOption(), event.getId(), currentStage);
 		}
