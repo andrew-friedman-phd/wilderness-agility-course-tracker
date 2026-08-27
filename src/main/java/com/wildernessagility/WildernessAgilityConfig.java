@@ -24,13 +24,12 @@ public interface WildernessAgilityConfig extends Config
 	@ConfigItem(
 		keyName = "valuationMode",
 		name = "Valuation mode",
-		description = "How loot value is estimated. Auto picks Grand Exchange for normal accounts and"
-			+ " Alchemy for any ironman account type, re-checked on login.",
+		description = "How loot value is estimated - Grand Exchange price, or high alch value for ironmen.",
 		position = 1
 	)
 	default ValuationMode valuationMode()
 	{
-		return ValuationMode.AUTO;
+		return ValuationMode.GRAND_EXCHANGE;
 	}
 
 	@ConfigItem(
@@ -66,7 +65,6 @@ public interface WildernessAgilityConfig extends Config
 
 	enum ValuationMode
 	{
-		AUTO("Auto"),
 		GRAND_EXCHANGE("Grand Exchange"),
 		ALCHEMY("Alchemy");
 

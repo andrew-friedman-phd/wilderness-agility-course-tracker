@@ -45,7 +45,6 @@ import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.NpcID;
 import net.runelite.api.gameval.ObjectID;
-import net.runelite.api.vars.AccountType;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
@@ -978,22 +977,9 @@ public class WildernessAgilityPlugin extends Plugin
 
 	private void resolveMode()
 	{
-		WildernessAgilityConfig.ValuationMode configured = config.valuationMode();
-		if (configured == WildernessAgilityConfig.ValuationMode.GRAND_EXCHANGE)
-		{
-			alchemyMode = false;
-		}
-		else if (configured == WildernessAgilityConfig.ValuationMode.ALCHEMY)
-		{
-			alchemyMode = true;
-		}
-		else
-		{
-			AccountType accountType = client.getAccountType();
-			alchemyMode = accountType != null && accountType.isIronman();
-			log.info("Wilderness Agility: resolveMode (AUTO) accountType={} -> alchemyMode={}", accountType, alchemyMode);
-		}
-
+		// Ironman account-type detection was never reliable, so the mode is just whatever the player
+		// picked directly rather than an "Auto" guess.
+		alchemyMode = config.valuationMode() == WildernessAgilityConfig.ValuationMode.ALCHEMY;
 		remindLootingBagIfResuming();
 	}
 
