@@ -29,7 +29,7 @@ public interface WildernessAgilityConfig extends Config
 	)
 	default ValuationMode valuationMode()
 	{
-		return ValuationMode.GRAND_EXCHANGE;
+		return ValuationMode.ALCHEMY;
 	}
 
 	@ConfigItem(

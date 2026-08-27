@@ -57,7 +57,7 @@ import net.runelite.client.ui.overlay.OverlayManager;
 @Slf4j
 @PluginDescriptor(
 	name = "Wilderness Agility Course Tracker",
-	description = "Streak, loot value, and GP/XP per hour tracking for the Wilderness Agility Course, plus a lap-completion alert",
+	description = "Streak tracking, loot/GP value, and XP per hour for the Wilderness Agility Course, plus a next-obstacle guide",
 	tags = {"wilderness", "agility", "dispenser", "streak", "loot", "blighted"}
 )
 public class WildernessAgilityPlugin extends Plugin
