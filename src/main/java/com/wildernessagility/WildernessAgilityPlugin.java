@@ -120,10 +120,13 @@ public class WildernessAgilityPlugin extends Plugin
 	private static final int MAX_PLAUSIBLE_OBSTACLE_XP = 100;
 
 	// How recent a click on a given obstacle has to be for an XP gain to trust it as that obstacle's
-	// own confirmation (see onStatChanged) - generous enough to cover the slower multi-step obstacles
-	// (stepping stones, log balance), but still short enough that an old click can't wrongly confirm an
-	// unrelated later XP gain.
-	private static final int CLICK_CONFIRMATION_WINDOW_TICKS = 15;
+	// own confirmation (see onStatChanged). Confirmed live (client log) that a normal Log Balance
+	// walk-across alone can take 14+ seconds (~23 ticks) between the click and the XP landing, and a
+	// fail-and-recover (falling into the pit, climbing out, walking back to retry) takes considerably
+	// longer than that - a short window was silently rejecting real completions every time. currentStage
+	// matching is the real safeguard against confirming the wrong obstacle, so this just needs to rule
+	// out a stale click from a completely different, much-earlier attempt - generous is fine.
+	private static final int CLICK_CONFIRMATION_WINDOW_TICKS = 100;
 
 	// Restricts "does this message mention agility/dispenser" matching to actual game-generated text
 	// (confirmed live: the dispenser's own responses are GAMEMESSAGE or SPAM) - without this, an

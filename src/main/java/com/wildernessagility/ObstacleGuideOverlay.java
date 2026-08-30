@@ -4,12 +4,14 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Shape;
+import java.util.ArrayList;
 import java.util.List;
 import javax.inject.Inject;
-import net.runelite.api.Client;
-import net.runelite.api.Perspective;
+import net.runelite.api.DecorativeObject;
+import net.runelite.api.GameObject;
+import net.runelite.api.GroundObject;
 import net.runelite.api.TileObject;
-import net.runelite.api.coords.LocalPoint;
+import net.runelite.api.WallObject;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
@@ -21,21 +23,19 @@ public class ObstacleGuideOverlay extends Overlay
 	private static final int OUTLINE_WIDTH = 3;
 	private static final int OUTLINE_FEATHER = 2;
 	private static final long FLASH_PERIOD_MILLIS = 800;
-	private static final int FILL_ALPHA = 70;
+	private static final int FILL_ALPHA = 60;
 
 	private final WildernessAgilityPlugin plugin;
 	private final WildernessAgilityConfig config;
 	private final ModelOutlineRenderer modelOutlineRenderer;
-	private final Client client;
 
 	@Inject
 	private ObstacleGuideOverlay(WildernessAgilityPlugin plugin, WildernessAgilityConfig config,
-		ModelOutlineRenderer modelOutlineRenderer, Client client)
+		ModelOutlineRenderer modelOutlineRenderer)
 	{
 		this.plugin = plugin;
 		this.config = config;
 		this.modelOutlineRenderer = modelOutlineRenderer;
-		this.client = client;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_SCENE);
 	}
@@ -64,23 +64,57 @@ public class ObstacleGuideOverlay extends Overlay
 		{
 			modelOutlineRenderer.drawOutline(target, OUTLINE_WIDTH, outlineColor, OUTLINE_FEATHER);
 
-			// A translucent tile-ground fill in addition to the outline, so the target pops out more.
-			// Uses the tile poly (from just the object's world position) rather than the object's own
-			// clickbox/hull, since that's reliable across every TileObject subtype - the clickbox itself
-			// wasn't (see the ModelOutlineRenderer note above).
-			LocalPoint localPoint = LocalPoint.fromWorld(client, target.getWorldLocation());
-			if (localPoint != null)
+			// The object's actual convex hull (its real rendered silhouette), not a ground tile poly -
+			// a plain tile-ground fill was tried first and only ever shaded the single base tile under
+			// the object's anchor point, which for anything taller/wider than one tile (the ropeswing
+			// pole, the log balance beam) read as shading the tile nearest the obstacle rather than the
+			// obstacle itself. getConvexHull() is a different API from getClickbox() (which wasn't
+			// reliable here) - this is the same one RuneLite's own Object Indicators plugin uses for its
+			// fill/area highlight mode, and it's defined per concrete subtype rather than on TileObject.
+			for (Shape hull : convexHulls(target))
 			{
-				Shape tilePoly = Perspective.getCanvasTilePoly(client, localPoint);
-				if (tilePoly != null)
-				{
-					graphics.setColor(fillColor);
-					graphics.fill(tilePoly);
-				}
+				graphics.setColor(fillColor);
+				graphics.fill(hull);
 			}
 		}
 
 		return null;
+	}
+
+	private static List<Shape> convexHulls(TileObject object)
+	{
+		if (object instanceof GameObject)
+		{
+			return nonNull(((GameObject) object).getConvexHull());
+		}
+		if (object instanceof WallObject)
+		{
+			WallObject wallObject = (WallObject) object;
+			return nonNull(wallObject.getConvexHull(), wallObject.getConvexHull2());
+		}
+		if (object instanceof DecorativeObject)
+		{
+			DecorativeObject decorativeObject = (DecorativeObject) object;
+			return nonNull(decorativeObject.getConvexHull(), decorativeObject.getConvexHull2());
+		}
+		if (object instanceof GroundObject)
+		{
+			return nonNull(((GroundObject) object).getConvexHull());
+		}
+		return nonNull(object.getCanvasTilePoly());
+	}
+
+	private static List<Shape> nonNull(Shape... shapes)
+	{
+		List<Shape> result = new ArrayList<>(shapes.length);
+		for (Shape shape : shapes)
+		{
+			if (shape != null)
+			{
+				result.add(shape);
+			}
+		}
+		return result;
 	}
 
 	private static Color flash(Color base)
