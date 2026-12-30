@@ -1,5 +1,6 @@
 package com.wildernessagility;
 
+import java.awt.Color;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import net.runelite.client.config.Config;
@@ -35,12 +36,23 @@ public interface WildernessAgilityConfig extends Config
 	@ConfigItem(
 		keyName = "showObstacleGuide",
 		name = "Highlight next obstacle",
-		description = "Flash a green outline over whichever obstacle (or the dispenser) comes next in the lap.",
+		description = "Flash an outline over whichever obstacle (or the dispenser) comes next in the lap.",
 		position = 2
 	)
 	default boolean showObstacleGuide()
 	{
 		return true;
+	}
+
+	@ConfigItem(
+		keyName = "obstacleHighlightColor",
+		name = "Highlight color",
+		description = "Color of the outline and fill drawn over the next obstacle.",
+		position = 3
+	)
+	default Color obstacleHighlightColor()
+	{
+		return Color.GREEN;
 	}
 
 	@Getter

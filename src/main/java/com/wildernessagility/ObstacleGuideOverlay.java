@@ -19,7 +19,6 @@ import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
 
 public class ObstacleGuideOverlay extends Overlay
 {
-	private static final Color HIGHLIGHT_COLOR = Color.GREEN;
 	private static final int OUTLINE_WIDTH = 3;
 	private static final int OUTLINE_FEATHER = 2;
 	private static final long FLASH_PERIOD_MILLIS = 800;
@@ -58,8 +57,9 @@ public class ObstacleGuideOverlay extends Overlay
 		// GroundObject, WallObject, DecorativeObject) - unlike TileObject.getClickbox(), which was
 		// tried first but only rendered reliably for plain GameObjects (the pipe), never for the
 		// other obstacles (Ground/Wall/DecorativeObject instances).
-		Color outlineColor = flash(HIGHLIGHT_COLOR);
-		Color fillColor = new Color(HIGHLIGHT_COLOR.getRed(), HIGHLIGHT_COLOR.getGreen(), HIGHLIGHT_COLOR.getBlue(), FILL_ALPHA);
+		Color highlightColor = config.obstacleHighlightColor();
+		Color outlineColor = flash(highlightColor);
+		Color fillColor = new Color(highlightColor.getRed(), highlightColor.getGreen(), highlightColor.getBlue(), FILL_ALPHA);
 		for (TileObject target : targets)
 		{
 			modelOutlineRenderer.drawOutline(target, OUTLINE_WIDTH, outlineColor, OUTLINE_FEATHER);

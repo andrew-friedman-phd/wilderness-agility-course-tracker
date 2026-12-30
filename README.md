@@ -5,7 +5,7 @@ obstacle in the lap.
 
 ## Features
 
-- **Next-obstacle guide**: flashes a green outline (plus a translucent fill) over whichever obstacle comes next in
+- **Next-obstacle guide**: flashes an outline (plus a translucent fill) over whichever obstacle comes next in
   the lap - Dispenser, Obstacle Pipe, Ropeswing, Stepping Stone, Log Balance, then Climb Rocks - advancing only once
   that obstacle is actually confirmed (an Agility XP gain, or the dispenser's own chat response), not just on a
   click. If Climb Rocks doesn't produce a lap-completion message in time, the guide resets to the Obstacle Pipe
@@ -30,3 +30,4 @@ obstacle in the lap.
 - **Valuation mode** - Auto picks Grand Exchange pricing for normal accounts and Alchemy value for any ironman
   account type (re-checked on login), or you can force either one.
 - **Highlight next obstacle** - toggle the obstacle guide overlay on or off.
+- **Highlight color** - the color of the obstacle outline and fill (green by default).
